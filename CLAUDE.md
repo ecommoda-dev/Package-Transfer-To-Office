@@ -2,13 +2,13 @@
 
 # قسم تسليمات المكتب — Package Transfer To Office (`Package-Transfer-To-Office`)
 
-![version](https://img.shields.io/badge/worker-v1.2.1-blue)
+![version](https://img.shields.io/badge/worker-v1.3.0-blue)
 
 **بتعمل إيه:** بتسجّل انتقال الطرد من **المخزن للمكتب**. الموظف بيسكن باركود
 الأوردر، والأداة بتكتب `custom.package_whereabouts_s1` (أو `_s2` لدورة
 الاستبدال/الاسترجاع) بقيمة **`Office`**.
 **مين بيستخدمها:** المخزن
-**الإصدار:** `1.2.1` (`WORKER_VERSION` في `index.js`)
+**الإصدار:** `1.3.0` (`WORKER_VERSION` في `index.js`)
 
 > 🔴 **الريبو ده Worker وبس — مفيش واجهة هنا ومفيش نسخة مستقلة** (قرار أحمد
 > 15-09-2026). الواجهة الوحيدة هي **`Package-Transfer-To-Office.html`** جوّه
@@ -22,6 +22,18 @@
 > **أداتين**: دي (القايمة الأولى — مخزن → مكتب)، والتانية (شبكة الأمان —
 > الطرد المنسي في المكتب يرجع للمخزن) في تمريرة منفصلة. **المهارة هتتحدّث
 > من أحمد.**
+
+## 🏷️ v1.3.0 — تاج `in_OFFICE_S1` / `in_OFFICE_S2` بعد نجاح `Office` (طلب أحمد 03-12-2026)
+
+> 🔴 **Promote مطلوب.** التاج بيخدم طابور أداة المرتجعات (`Package-Transfer-To-Warehouse` v1.13.0 / هب v1.88.0) — الأداة دي بتضيفه، وأداة المرتجعات بتشيله.
+
+- `in_OFFICE_S1` ⟺ `package_whereabouts_s1 = Office` · `in_OFFICE_S2` ⟺ `…_s2 = Office` (بالحرف). **تاج الماكينة دي بس**؛ تاج الماكينة التانية مابيتلمسش.
+- 🔴 **الترتيب:** `metafieldsSet` (`Office`) **الأول**، والتاج (`tagsAdd`) **بعد نجاحها**. فشل الكتابة = مفيش تاج.
+- **إعادة محاولة:** ٣ محاولات (٤٠٠ms ثم ١٢٠٠ms) — `tagsAdd` idempotent فآمنة. بيتأكد من التاج في الـ payload مش `userErrors` بس.
+- 🔴 **فشل التاج = `warning` مش `error`** (العهدة اتكتبت): الرد `ok:true`/`result:'warning'` + سطر في `warnings` بيقول إيه يتعمل، و`extra.tagAdded:false` + `extra.officeTag = { tag, added, attempts, error }` في D1. النجاح: `tagAdded:true`.
+- مسار `already`/`rejected`/`needs_ack`: مفيش كتابة ولا تاج. ⚠️ أوردر `already` عليه `Office` والتاج ناقص **مايتصلحش** من هنا (Backfill/يدوي).
+- ✅ صفر `type` جديد. ⚠️ ما اتجرّبش على شوبيفاي الحقيقي — `addOfficeTag` اتجرّبت على `shopifyGQL` وهمي (نجاح · نجاح بعد إعادة · فشل · رد صامت).
+- 🟡 الواجهة (`Package-Transfer-To-Office.html`) بتعرض `warnings` أصلاً؛ ما اتلمستش.
 
 ## الروابط
 

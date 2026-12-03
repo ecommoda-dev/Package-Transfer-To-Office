@@ -24,7 +24,7 @@
 //    — صفر قيمة `type` جديدة، فـRule 7 مالهاش نطاق جديد هنا.
 const TOOL_NAME      = 'metafields_change';
 const SOURCE_TOOL    = 'package_transfer_to_office';
-const WORKER_VERSION = '1.2.1';
+const WORKER_VERSION = '1.3.0';
 
 // ══════════════════════════════════════════════════════════════
 // §CONSTANTS
@@ -52,6 +52,14 @@ const S2_STATUS = {
 const WA_KEY      = { s1: 'package_whereabouts_s1', s2: 'package_whereabouts_s2' };
 const WA_VALUES   = { WAREHOUSE: 'Warehouse', OFFICE: 'Office', COURIER: 'Courier' };
 const WA_TYPE     = 'single_line_text_field';
+
+// ─── §CONSTANTS::office-tag (v1.3.0 · طلب أحمد 03-12-2026) ───
+// `in_OFFICE_S1` ⟺ `package_whereabouts_s1 = Office` · `in_OFFICE_S2` ⟺ `…_s2 = Office`.
+// التاج مسرّع للبحث بس (الميتافيلد هو الحقيقة) — طابور أداة المرتجعات بيعتمد عليه.
+// 🔴 الترتيب: الميتافيلد الأول، التاج بعد نجاح الكتابة. وفشل التاج = `warning` مش `error`.
+const OFFICE_TAG = { s1: 'in_OFFICE_S1', s2: 'in_OFFICE_S2' };
+const TAG_ATTEMPTS = 3;               // محاولة + إعادتين
+const TAG_RETRY_MS = [400, 1200];     // انتظار قبل الإعادة ٢ و٣
 
 // ─── §CONSTANTS::zone ───
 // 🔴 الزون **قناة شحن مش جغرافيا** (`ecommoda-order-lifecycle` قاعدة ١٦).
@@ -785,6 +793,40 @@ async function writeWhereabouts(env, token, orderGid, machine) {
   return wrote.value;
 }
 
+// ─── §SCAN::addOfficeTag ───
+// tagsAdd على GID الأوردر (write_orders). إضافة تاج موجود أصلاً مابترميش (idempotent)،
+// فإعادة المحاولة آمنة. مابترميش أبدًا — بترجّع { tag, added, attempts, error? }.
+const TAGS_ADD = `
+mutation AddOfficeTag($id: ID!, $tags: [String!]!) {
+  tagsAdd(id: $id, tags: $tags) {
+    node { id ... on Order { tags } }
+    userErrors { field message }
+  }
+}`;
+
+async function addOfficeTag(env, token, orderGid, machine) {
+  const tag = OFFICE_TAG[machine];
+  let lastErr = null, attempts = 0;
+  for (let i = 0; i < TAG_ATTEMPTS; i++) {
+    attempts++;
+    try {
+      const data = await shopifyGQL(env, token, TAGS_ADD, { id: orderGid, tags: [tag] }, 'tagsAdd');
+      const res  = data.data?.tagsAdd;
+      const errs = res?.userErrors || [];
+      if (errs.length) throw new Error('tagsAdd: ' + errs.map(e => e.message).join(' | '));
+      // تأكيد الـ payload — userErrors فاضية مش معناها اتنفّذت
+      const tags = res?.node?.tags || [];
+      if (!tags.some(t => String(t).toLowerCase() === tag.toLowerCase()))
+        throw new Error('tagsAdd: شوبيفاي ما أكدتش وجود التاج في رد الأوردر');
+      return { tag, added: true, attempts };
+    } catch (e) {
+      lastErr = e.message;
+      if (i < TAG_ATTEMPTS - 1) await new Promise(r => setTimeout(r, TAG_RETRY_MS[i] || 1200));
+    }
+  }
+  return { tag, added: false, attempts, error: lastErr };
+}
+
 // ─── §SCAN::handleScan ───
 // 🔴 **قاعدة عدم الضياع (worker-builder ⑭): كل سكانة بتسيب صف واحد بالظبط** —
 //    يا `transfer` يا `rejected`. صفر صفوف = سؤال «الأوردر ده اتسكن ولا لأ؟»
@@ -848,7 +890,19 @@ async function handleScan(env, request) {
     wrote = await writeWhereabouts(env, token, order.orderGid, v.machine);
   } catch (e) { error = e.message; }
 
-  const result = error ? 'error' : (v.warnings && v.warnings.length ? 'warning' : 'success');
+  // 🔴 التاج بعد نجاح الميتافيلد بس، وللماكينة دي بس. فشله = تحذير مش خطأ (العهدة اتكتبت).
+  let tagInfo = null;
+  const warnings = [...(v.warnings || [])];
+  if (!error) {
+    tagInfo = await addOfficeTag(env, token, order.orderGid, v.machine);
+    if (!tagInfo.added) {
+      warnings.push(`⚠️ العهدة اتسجّلت «Office» بس التاج ${tagInfo.tag} ما اتضافش `
+        + `(بعد ${tagInfo.attempts} محاولات) — الطرد ممكن مايظهرش في طابور المرتجعات. `
+        + `أضف التاج بإيدك من أدمن شوبيفاي: ${tagInfo.error}`);
+    }
+  }
+
+  const result = error ? 'error' : (warnings.length ? 'warning' : 'success');
   const logged = await safeLog(env, {
     // ⚠️ `update` مش `transfer` — القيمة دي **مسجّلة أصلاً** لصف
     //    `metafields_change` في `ecommoda-constants` §7، والفصل بيحصل بـ
@@ -856,15 +910,18 @@ async function handleScan(env, request) {
     tool: TOOL_NAME, type: 'update', employee,
     orderId: order.orderId, orderName: order.orderName,
     valueBefore: before, valueAfter: error ? null : WA_VALUES.OFFICE,
-    notes: error || (v.warnings || []).join(' · ') || null,
+    notes: error || warnings.join(' · ') || null,
     extra: {
       sourceTool: SOURCE_TOOL,
-      result, stage: 'write', machine: machineLabel(v.machine),
+      result, stage: 'write',
+      tagAdded: tagInfo ? tagInfo.added : undefined,
+      officeTag: tagInfo ? { tag: tagInfo.tag, added: tagInfo.added, attempts: tagInfo.attempts,
+                             error: tagInfo.error || undefined } : undefined, machine: machineLabel(v.machine),
       zone: order.zone, courier: order.courier, s1: order.s1, s2: order.s2,
       packedAt: v.machine === 's1' ? order.packedAtS1 : order.packedAtS2,
       packedBy: v.machine === 's1' ? order.packedByS1 : order.packedByS2,
       acknowledged: ack || undefined,
-      warnings: (v.warnings && v.warnings.length) ? v.warnings : undefined,
+      warnings: warnings.length ? warnings : undefined,
       cairoDate: cairoDate(),
     },
   });
@@ -872,7 +929,8 @@ async function handleScan(env, request) {
   return json({
     ok: !error, result, code: error ? 'write_failed' : 'written',
     message: error || null, order, machine: v.machine,
-    warnings: v.warnings || [], valueBefore: before, valueAfter: wrote, ...logged,
+    warnings, valueBefore: before, valueAfter: wrote,
+    tag: tagInfo, tagAdded: tagInfo ? tagInfo.added : null, ...logged,
   }, 200, request);
 }
 
