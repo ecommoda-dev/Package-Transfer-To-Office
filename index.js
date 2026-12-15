@@ -3,8 +3,9 @@
 // Worker: package-transfer-to-office-worker — EcomModa
 // Tool:   قسم تسليمات المكتب (Package Transfer To Office)
 //
-// skills: worker-builder v3.7.1 · constants v3.1.0 · order-lifecycle v1.8.0
+// skills: worker-builder v3.7.1 · constants v3.1.0 · order-lifecycle v1.19.0
 //         · shopify-graphql-helper v1.1.0 · html-builder v6.6.0 — 24-09-2026
+//         (v1.4.0 — 15-12-2026: بصمة order-lifecycle اتحدّثت لسطر عقد الكاتب بس؛ باقي البصمة ماتراجعتش)
 //
 // 🔴 الأداة دي **مالهاش واجهة مستقلة** — الواجهة الوحيدة هي
 //    `office-transfer.html` جوّه `Warehouse-Operations-Center`. الريبو ده
@@ -24,7 +25,7 @@
 //    — صفر قيمة `type` جديدة، فـRule 7 مالهاش نطاق جديد هنا.
 const TOOL_NAME      = 'metafields_change';
 const SOURCE_TOOL    = 'package_transfer_to_office';
-const WORKER_VERSION = '1.3.0';
+const WORKER_VERSION = '1.4.0';
 
 // ══════════════════════════════════════════════════════════════
 // §CONSTANTS
@@ -903,16 +904,23 @@ async function handleScan(env, request) {
   }
 
   const result = error ? 'error' : (warnings.length ? 'warning' : 'success');
+  // 🔴 عقد الكاتب (`ecommoda-order-lifecycle` Rule 9 / G-23): كل صف `update`
+  //    كتب metafield لازم يشيل `metafieldKey` + `newValue` + `workerTimestamp`.
+  //    `ts` هو نفسه عمود `timestamp` للصف. `newValue` = null لو الكتابة فشلت.
+  const ts = new Date().toISOString();
   const logged = await safeLog(env, {
     // ⚠️ `update` مش `transfer` — القيمة دي **مسجّلة أصلاً** لصف
     //    `metafields_change` في `ecommoda-constants` §7، والفصل بيحصل بـ
     //    `extra.sourceTool`. قيمة `type` جديدة كانت هتفتح بند Rule 7 بلا داعي.
-    tool: TOOL_NAME, type: 'update', employee,
+    tool: TOOL_NAME, type: 'update', employee, timestamp: ts,
     orderId: order.orderId, orderName: order.orderName,
     valueBefore: before, valueAfter: error ? null : WA_VALUES.OFFICE,
     notes: error || warnings.join(' · ') || null,
     extra: {
       sourceTool: SOURCE_TOOL,
+      metafieldKey:    WA_KEY[v.machine],
+      newValue:        error ? null : WA_VALUES.OFFICE,
+      workerTimestamp: ts,
       result, stage: 'write',
       tagAdded: tagInfo ? tagInfo.added : undefined,
       officeTag: tagInfo ? { tag: tagInfo.tag, added: tagInfo.added, attempts: tagInfo.attempts,
