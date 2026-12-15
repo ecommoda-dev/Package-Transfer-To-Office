@@ -2,13 +2,13 @@
 
 # قسم تسليمات المكتب — Package Transfer To Office (`Package-Transfer-To-Office`)
 
-![version](https://img.shields.io/badge/worker-v1.3.0-blue)
+![version](https://img.shields.io/badge/worker-v1.4.0-blue)
 
 **بتعمل إيه:** بتسجّل انتقال الطرد من **المخزن للمكتب**. الموظف بيسكن باركود
 الأوردر، والأداة بتكتب `custom.package_whereabouts_s1` (أو `_s2` لدورة
 الاستبدال/الاسترجاع) بقيمة **`Office`**.
 **مين بيستخدمها:** المخزن
-**الإصدار:** `1.3.0` (`WORKER_VERSION` في `index.js`)
+**الإصدار:** `1.4.0` (`WORKER_VERSION` في `index.js`)
 
 > 🔴 **الريبو ده Worker وبس — مفيش واجهة هنا ومفيش نسخة مستقلة** (قرار أحمد
 > 15-09-2026). الواجهة الوحيدة هي **`Package-Transfer-To-Office.html`** جوّه
@@ -22,6 +22,13 @@
 > **أداتين**: دي (القايمة الأولى — مخزن → مكتب)، والتانية (شبكة الأمان —
 > الطرد المنسي في المكتب يرجع للمخزن) في تمريرة منفصلة. **المهارة هتتحدّث
 > من أحمد.**
+
+## 🏷️ v1.4.0 — صف `metafields_change/update` بقى على «عقد الكاتب» (بلاغ PACKAGE-TRANSFER-WRITER-CONTRACT-ISSUE · 15-12-2026)
+
+- 🔴 **شكل `extra` الجديد** (في `handleScan`، صف `type = 'update'`): `{ sourceTool: 'package_transfer_to_office', metafieldKey: 'package_whereabouts_s1' | '_s2' (من v.machine · من غير custom.), newValue: 'Office' (null لو الكتابة فشلت), workerTimestamp (= عمود timestamp للصف), result, stage:'write', machine, zone, courier, s1, s2, packedAt, packedBy, tagAdded, officeTag, … }` — باقي الحقول زي ما هي. `value_before`/`value_after`/`employee` ما اتغيّروش.
+- ليه: الصفوف كانت من غير `metafieldKey`/`newValue`/`workerTimestamp` فمش ظاهرة لأي query بالمفتاح، ورحلة العهدة في Order-Journey كانت هتطلع ناقصة. **مفيش عدّ مزدوج** (Flow مابيتابعش `package_whereabouts`) — الصفوف دي هي **السجل الوحيد** لحركة `Warehouse → Office`.
+- صفر تغيير في عقد الرد → مفيش رفع لـ `office.min`. صفر `type` جديد.
+- 🔴 **تصحيح الصفوف القديمة (5,450 صف):** `fix-package-transfer-mfshape.sql` — **بعد النشر** وبعد Time Travel bookmark. الصفوف `looseItem` مش من نصيب الأداة دي (دي من `Package-Transfer-To-Warehouse`).
 
 ## 🏷️ v1.3.0 — تاج `in_OFFICE_S1` / `in_OFFICE_S2` بعد نجاح `Office` (طلب أحمد 03-12-2026)
 
@@ -369,11 +376,12 @@ node docs/office-check.mjs      # ٦٤ بند
 |---|---|
 | ecommoda-worker-builder | **v3.7.1** |
 | ecommoda-constants | **v3.1.0** |
-| ecommoda-order-lifecycle | **v1.8.0** |
+| ecommoda-order-lifecycle | **v1.19.0** (سطر عقد الكاتب — Rule 9 · G-23 بس) |
 | shopify-graphql-helper | **v1.1.0** |
 | ecommoda-html-builder | **v6.6.0** |
 
 آخر مطابقة: 24-09-2026 · الـ Worker `1.2.1`
+**15-12-2026 · الـ Worker `1.4.0`:** سطر `ecommoda-order-lifecycle` بس اتحدّث (عقد الكاتب). باقي البصمة (worker-builder · constants · shopify-graphql-helper · html-builder) **ماتراجعتش** ولسه على أرقام 24-09-2026.
 🔴 معلّقة: **إنشاء الـ Worker + ربط Builds + `WORKER_SECRET` (سر `warehouse_ops`)
 + `CLIENT_ID`/`CLIENT_SECRET` → Promote** · **تسجيل الأداة ككاتب جديد على
 `metafields_change` في `ecommoda-constants` §7 (بقيمة `extra.sourceTool`)** ·
@@ -383,7 +391,9 @@ node docs/office-check.mjs      # ٦٤ بند
 
 ---
 
-آخر تحديث: 25-09-2026 — **صفحة الهب اتسمّت تاني.** رابط الصفحة جوّه
+آخر تحديث: 15-12-2026 — `1.4.0` (صف `metafields_change/update` بقى فيه `metafieldKey` + `newValue` + `workerTimestamp` — عقد الكاتب. شوف قسم v1.4.0 فوق. بصمة `order-lifecycle` اتحدّثت لـ v1.19.0 بس).
+
+25-09-2026 — **صفحة الهب اتسمّت تاني.** رابط الصفحة جوّه
 `Warehouse-Operations-Center` بقى `Package-Transfer-To-Office.html` بدل
 `office-transfer.html` — قاعدة جديدة هناك: رابط أي أداة مدمجة يتاخد بالنص
 من اسم ريبو الـ Worker بتاعها. صفر تعديل Worker هنا — تحديث توثيقي بحت.
