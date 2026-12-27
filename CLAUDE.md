@@ -2,13 +2,13 @@
 
 # قسم تسليمات المكتب — Package Transfer To Office (`Package-Transfer-To-Office`)
 
-![version](https://img.shields.io/badge/worker-v1.4.0-blue)
+![version](https://img.shields.io/badge/worker-v1.5.0-blue)
 
 **بتعمل إيه:** بتسجّل انتقال الطرد من **المخزن للمكتب**. الموظف بيسكن باركود
 الأوردر، والأداة بتكتب `custom.package_whereabouts_s1` (أو `_s2` لدورة
 الاستبدال/الاسترجاع) بقيمة **`Office`**.
 **مين بيستخدمها:** المخزن
-**الإصدار:** `1.4.0` (`WORKER_VERSION` في `index.js`)
+**الإصدار:** `1.5.0` (`WORKER_VERSION` في `index.js`)
 
 > 🔴 **الريبو ده Worker وبس — مفيش واجهة هنا ومفيش نسخة مستقلة** (قرار أحمد
 > 15-09-2026). الواجهة الوحيدة هي **`Package-Transfer-To-Office.html`** جوّه
@@ -375,13 +375,14 @@ node docs/office-check.mjs      # ٦٤ بند
 | المهارة | الإصدار وقت آخر تعديل |
 |---|---|
 | ecommoda-worker-builder | **v3.7.1** |
-| ecommoda-constants | **v3.1.0** |
+| ecommoda-constants | **v6.5.0** (§1 API Version فقط — باقي البنود ماتراجعتش) |
 | ecommoda-order-lifecycle | **v1.19.0** (سطر عقد الكاتب — Rule 9 · G-23 بس) |
-| shopify-graphql-helper | **v1.1.0** |
+| shopify-graphql-helper | **v3.4.0** (§1B ترقية 2026-10 فقط — باقي البنود ماتراجعتش) |
 | ecommoda-html-builder | **v6.6.0** |
 
 آخر مطابقة: 24-09-2026 · الـ Worker `1.2.1`
 **15-12-2026 · الـ Worker `1.4.0`:** سطر `ecommoda-order-lifecycle` بس اتحدّث (عقد الكاتب). باقي البصمة (worker-builder · constants · shopify-graphql-helper · html-builder) **ماتراجعتش** ولسه على أرقام 24-09-2026.
+**آخر مطابقة: 27-12-2026 · الـ Worker `1.5.0`:** سطري `ecommoda-constants` و`shopify-graphql-helper` اتحدّثوا لبند ترقية Shopify Admin API (`2026-01` → `2026-10`) بس — 6 مستندات GraphQL اتفحصت على 2026-10 وفلتري الطابور اتجرّبوا قراءة حية. worker-builder · html-builder **ماتراجعوش**.
 🔴 معلّقة: **إنشاء الـ Worker + ربط Builds + `WORKER_SECRET` (سر `warehouse_ops`)
 + `CLIENT_ID`/`CLIENT_SECRET` → Promote** · **تسجيل الأداة ككاتب جديد على
 `metafields_change` في `ecommoda-constants` §7 (بقيمة `extra.sourceTool`)** ·
@@ -390,6 +391,8 @@ node docs/office-check.mjs      # ٦٤ بند
 **شبكة الأمان (تقرير دوري) للنافذة المتحرّكة الجديدة**
 
 ---
+
+آخر تحديث: 27-12-2026 — `1.5.0` (Shopify Admin API `2026-01` → `2026-10` — رقم الإصدار بس، صفر تغيير منطق).
 
 آخر تحديث: 15-12-2026 — `1.4.0` (صف `metafields_change/update` بقى فيه `metafieldKey` + `newValue` + `workerTimestamp` — عقد الكاتب. شوف قسم v1.4.0 فوق. بصمة `order-lifecycle` اتحدّثت لـ v1.19.0 بس).
 
