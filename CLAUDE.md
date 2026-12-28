@@ -378,7 +378,9 @@ node docs/office-check.mjs      # ٦٤ بند
 | ecommoda-constants | **v6.5.0** (§1 API Version فقط — باقي البنود ماتراجعتش) |
 | ecommoda-order-lifecycle | **v1.19.0** (سطر عقد الكاتب — Rule 9 · G-23 بس) |
 | shopify-graphql-helper | **v3.4.0** (§1B ترقية 2026-10 فقط — باقي البنود ماتراجعتش) |
-| ecommoda-html-builder | **v6.6.0** |
+| ecommoda-html-builder | **v10.7.0** (الواجهة في الهب) |
+
+**28-12-2026 · الواجهة (`Package-Transfer-To-Office.html` في هب المخزن · كوميت `74bd6b9` على `claude/html-builder-10.7.0-b`):** سطر `ecommoda-html-builder` اتحدّث لـ v10.7.0 — تاب السجل على `EcoTable` (server · نفس باراميترات `get_logs*` و`LOG_SORT_COLUMNS` بتاعة الـ Worker ده) · ماب نتيجة واحد للجدول والتصدير · تاريخ القاهرة في اسم ملف التصدير. صفر تعديل Worker · صفر `min`. 🟡 جدول الطابور/النتايج لسه على القمع العام (`ecoTablesAuto`) — بند في الهب.
 
 آخر مطابقة: 24-09-2026 · الـ Worker `1.2.1`
 **15-12-2026 · الـ Worker `1.4.0`:** سطر `ecommoda-order-lifecycle` بس اتحدّث (عقد الكاتب). باقي البصمة (worker-builder · constants · shopify-graphql-helper · html-builder) **ماتراجعتش** ولسه على أرقام 24-09-2026.
