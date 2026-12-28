@@ -3,8 +3,10 @@
 // Worker: package-transfer-to-office-worker — EcomModa
 // Tool:   قسم تسليمات المكتب (Package Transfer To Office)
 //
-// skills: worker-builder v3.7.1 · constants v6.5.0 · order-lifecycle v1.19.0
-//         · shopify-graphql-helper v3.4.0 · html-builder v6.6.0 — 27-12-2026
+// skills: worker-builder v4.6.1 · constants v6.5.0 · order-lifecycle v1.19.0
+//         · shopify-graphql-helper v3.4.0 · html-builder v6.6.0 — 28-12-2026
+//         (v1.6.0 — 28-12-2026: worker-builder v4.6.1 — `OAUTH_MAX_ATTEMPTS` بالاسم (نفس السلوك) ·
+//          diag + سطرين: `تطبيق شوبيفاي (Custom App)` و`شوبيفاي API version` · check-log-values.mjs → v3.2)
 //         (v1.4.0 — 15-12-2026: بصمة order-lifecycle اتحدّثت لسطر عقد الكاتب بس؛ باقي البصمة ماتراجعتش)
 //
 // 🔴 الأداة دي **مالهاش واجهة مستقلة** — الواجهة الوحيدة هي
@@ -25,7 +27,7 @@
 //    — صفر قيمة `type` جديدة، فـRule 7 مالهاش نطاق جديد هنا.
 const TOOL_NAME      = 'metafields_change';
 const SOURCE_TOOL    = 'package_transfer_to_office';
-const WORKER_VERSION = '1.5.0';
+const WORKER_VERSION = '1.6.0';
 
 // ══════════════════════════════════════════════════════════════
 // §CONSTANTS
@@ -362,11 +364,13 @@ function logParamsFrom(url, tool, sourceTool) {
 //    لحظي عابر كان بيتحوّل فورًا لفشل كامل بدل ما يتعافى.
 //    ⚠️ **مش بديل عن §٨① (تفريق التوقيت في `index.html`)** — تصحيح عام
 //    للستاك، والاتنين مع بعض هما اللي بيقللوا التزامن الفعلي.
+// v1.6.0 — الثابت بقى باسمه (`OAUTH_MAX_ATTEMPTS`، worker-builder ⑯ ②) عشان وصفة الجرد تشوفه؛ السلوك هو هو.
+const OAUTH_MAX_ATTEMPTS = 3;
+
 async function getAccessToken(env) {
-  const MAX_ATTEMPTS = 3;
   let lastErr = null;
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 1; attempt <= OAUTH_MAX_ATTEMPTS; attempt++) {
     let resp, text;
     try {
       resp = await fetch(
@@ -384,14 +388,14 @@ async function getAccessToken(env) {
       text = await resp.text();
     } catch (e) {
       lastErr = new Error(`OAuth: فشل الاتصال بشوبيفاي — ${e.message}`);
-      if (attempt < MAX_ATTEMPTS) { await new Promise(r => setTimeout(r, 400 * attempt)); continue; }
+      if (attempt < OAUTH_MAX_ATTEMPTS) { await new Promise(r => setTimeout(r, 400 * attempt)); continue; }
       throw lastErr;
     }
 
     if (!resp.ok) {
       const retriable = resp.status === 429 || resp.status >= 500;
       lastErr = new Error(`OAuth failed: ${resp.status} — ${text.slice(0, 180)}`);
-      if (retriable && attempt < MAX_ATTEMPTS) { await new Promise(r => setTimeout(r, 700 * attempt)); continue; }
+      if (retriable && attempt < OAUTH_MAX_ATTEMPTS) { await new Promise(r => setTimeout(r, 700 * attempt)); continue; }
       throw lastErr;
     }
 
@@ -466,6 +470,36 @@ async function shopifyGQL(env, token, query, variables = {}, opName = 'shopify',
     return data;
   }
   throw lastErr || new Error(`${opName}: فشل غير معروف`);
+}
+
+// ─── §DIAG::shopifyApp — سطرين إلزاميين في `?action=diag` (worker-builder Step 5A ⑨ · v4.6.0) ───
+// ① أنهي Custom App الـ Worker واخد منه صلاحياته ② الإصدار المطلوب ↔ اللي شوبيفاي نفّذت بيه فعلًا.
+// منسوخة من `templates/worker-skeleton.js` كما هي — مستقلة بنداءها، ومابترميش: الفشل سطر أحمر لوحده.
+async function diagShopifyApp(env, token, apiVersion) {
+  const A = 'تطبيق شوبيفاي (Custom App)', V = 'شوبيفاي API version';
+  try {
+    const resp = await fetch(`https://${env.SHOP_DOMAIN}/admin/api/${apiVersion}/graphql.json`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token },
+      body: JSON.stringify({ query: '{ currentAppInstallation { app { title apiKey } } }' }),
+    });
+    const served = resp.headers.get('X-Shopify-API-Version');
+    const version = {
+      ok: served === apiVersion, label: V,
+      detail: served
+        ? `المطلوب ${apiVersion} · الفعلي ${served}` + (served === apiVersion ? '' : ' — الأداة شغّالة على إصدار غير المكتوب في الكود')
+        : `المطلوب ${apiVersion} · شوبيفاي ما رجّعتش الهيدر X-Shopify-API-Version`,
+    };
+    const data = await resp.json().catch(() => null);
+    const app = data?.data?.currentAppInstallation?.app;
+    const why = data?.errors?.map?.(e => e.message).join(' | ') || `HTTP ${resp.status}`;
+    return [
+      { ok: !!app?.title, label: A, detail: app?.title ? `${app.title} · Client ID ${app.apiKey}` : `تعذّر — ${why}` },
+      version,
+    ];
+  } catch (e) {
+    return [{ ok: false, label: A, detail: e.message }, { ok: false, label: V, detail: `المطلوب ${apiVersion} · ${e.message}` }];
+  }
 }
 
 // ─── §HELPERS::assertEnv ───
@@ -1028,6 +1062,9 @@ async function handleDiag(env, request) {
            !typeOk ? `النوع لازم يبقى ${WA_TYPE} بالحرف — غير كده metafieldsSet بترفض الكتابة كلها`
                    : `قيمة «${WA_VALUES.OFFICE}» مش في قايمة الاختيار`);
     }
+
+    // v1.6.0 (worker-builder ⑨ · v4.6.0) — اسم الـ Custom App + الإصدار المطلوب ↔ الفعلي. نفس شكل المصفوفة.
+    checks.push(...await diagShopifyApp(env, token, SHOPIFY_API_VERSION));
   } catch (e) {
     push(false, 'شوبيفاي', `FAILED: ${e.message}`);
   }
@@ -1040,19 +1077,20 @@ async function handleDiag(env, request) {
     + 'شبكة الأمان المطلوبة مع النافذة المتحرّكة (تقرير دوري) بند مفتوح — راجع CLAUDE.md');
 
   // ⑤ تكلفة الاستعلام — الاقتراب من السقف مابيبانش غير بانفجار دفعة كاملة
-  push(true, 'رصيد تكلفة الاستعلام (throttleStatus)', _lastThrottle
+  // v1.6.0 — سطرين معلومة ℹ️ (من غير ok — worker-builder ⑨ قاعدة ok · ⑮)، كانوا ok:true فبيتعرضوا ✅
+  checks.push({ label: 'رصيد تكلفة الاستعلام (throttleStatus)', detail: _lastThrottle
     ? `currentlyAvailable=${_lastThrottle.currentlyAvailable} / ${_lastThrottle.maximumAvailable} · restoreRate=${_lastThrottle.restoreRate}/s`
-    : 'لسه مفيش استعلام في الاستدعاء ده');
+    : 'لسه مفيش استعلام في الاستدعاء ده' });
   // 🟡 نمط عام (§٨④) — `actualQueryCost` تكلفة آخر نداء فعليًا، مش الرصيد المتبقي.
-  push(true, 'تكلفة آخر نداء (actualQueryCost)', _lastQueryCost
+  checks.push({ label: 'تكلفة آخر نداء (actualQueryCost)', detail: _lastQueryCost
     ? `${_lastQueryCost.op}: requested=${_lastQueryCost.requested} · actual=${_lastQueryCost.actual}`
-    : 'لسه مفيش استعلام في الاستدعاء ده');
+    : 'لسه مفيش استعلام في الاستدعاء ده' });
 
   // ⑥ الأصل
   const origin = request.headers.get('Origin') || '(بلا Origin)';
   push(ALLOWED_ORIGINS.includes(origin), 'الـ Origin', `${origin} · المسموح: ${ALLOWED_ORIGINS.join(', ')}`);
 
-  return json({ ok: checks.every(c => c.ok), version: WORKER_VERSION,
+  return json({ ok: checks.every(c => c.ok !== false), version: WORKER_VERSION,   // سطور ℹ️ مابتحسبش
                 tool: TOOL_NAME, sourceTool: SOURCE_TOOL, checks }, 200, request);
 }
 
