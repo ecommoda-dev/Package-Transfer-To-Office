@@ -3,8 +3,8 @@
 // Worker: package-transfer-to-office-worker — EcomModa
 // Tool:   قسم تسليمات المكتب (Package Transfer To Office)
 //
-// skills: worker-builder v3.7.1 · constants v3.1.0 · order-lifecycle v1.19.0
-//         · shopify-graphql-helper v1.1.0 · html-builder v6.6.0 — 24-09-2026
+// skills: worker-builder v3.7.1 · constants v6.5.0 · order-lifecycle v1.19.0
+//         · shopify-graphql-helper v3.4.0 · html-builder v6.6.0 — 27-12-2026
 //         (v1.4.0 — 15-12-2026: بصمة order-lifecycle اتحدّثت لسطر عقد الكاتب بس؛ باقي البصمة ماتراجعتش)
 //
 // 🔴 الأداة دي **مالهاش واجهة مستقلة** — الواجهة الوحيدة هي
@@ -25,7 +25,7 @@
 //    — صفر قيمة `type` جديدة، فـRule 7 مالهاش نطاق جديد هنا.
 const TOOL_NAME      = 'metafields_change';
 const SOURCE_TOOL    = 'package_transfer_to_office';
-const WORKER_VERSION = '1.4.0';
+const WORKER_VERSION = '1.5.0';
 
 // ══════════════════════════════════════════════════════════════
 // §CONSTANTS
@@ -111,7 +111,7 @@ function computeOrdersSince() {
   const ms = Date.now() - ROLLING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
   return new Date(ms).toISOString().slice(0, 10);   // YYYY-MM-DD — UTC
 }
-const SHOPIFY_API_VERSION = '2026-01';
+const SHOPIFY_API_VERSION = '2026-10';
 
 // ══════════════════════════════════════════════════════════════
 // §CORS — Option B (الأداة بتكتب على شوبيفاي)
